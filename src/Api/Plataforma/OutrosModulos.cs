@@ -36,7 +36,12 @@ public sealed class OutrosModulos(HttpClient http, IConfiguration config, ILogge
             if (corpo is not null) req.Content = JsonContent.Create(corpo);
             using var resp = await http.SendAsync(req, ct);
             if (!resp.IsSuccessStatusCode)
-                return Falha<T>(modulo, (int)resp.StatusCode, $"{modulo} respondeu {(int)resp.StatusCode}");
+            {
+                var status = (int)resp.StatusCode;
+                var motivo = await MotivoAsync(resp, ct);
+                return Falha<T>(modulo, status,
+                    motivo is null ? $"{modulo} respondeu {status}" : $"{modulo} respondeu {status}: {motivo}");
+            }
             var dados = resp.Content.Headers.ContentLength == 0 ? default : await resp.Content.ReadFromJsonAsync<T>(ct);
             return new Resposta<T>(true, dados, (int)resp.StatusCode, null);
         }
@@ -48,6 +53,28 @@ public sealed class OutrosModulos(HttpClient http, IConfiguration config, ILogge
         {
             return Falha<T>(modulo, null, $"{modulo} indisponível: {ex.Message}");
         }
+    }
+
+    // O outro módulo responde erro em ProblemDetails: "detail" (ou "title") diz o motivo,
+    // ex.: 409 "Peça 12 tem 1 unidade(s); pedido de 2." — vai junto no Aviso.
+    private static async Task<string?> MotivoAsync(HttpResponseMessage resp, CancellationToken ct)
+    {
+        try
+        {
+            await using var corpo = await resp.Content.ReadAsStreamAsync(ct);
+            using var json = await System.Text.Json.JsonDocument.ParseAsync(corpo, cancellationToken: ct);
+            if (json.RootElement.ValueKind != System.Text.Json.JsonValueKind.Object) return null;
+            foreach (var campo in new[] { "detail", "title" })
+                if (json.RootElement.TryGetProperty(campo, out var valor)
+                    && valor.ValueKind == System.Text.Json.JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(valor.GetString()))
+                    return valor.GetString();
+        }
+        catch (Exception ex) when (ex is System.Text.Json.JsonException or HttpRequestException or IOException)
+        {
+            // corpo vazio ou não-JSON: fica só o status
+        }
+        return null;
     }
 
     private Resposta<T> Falha<T>(string modulo, int? status, string aviso)

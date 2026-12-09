@@ -77,7 +77,16 @@ public static class PlataformaGowGarage
         });
 
         app.UsarLogDeRequisicoes();
-        app.UseExceptionHandler();     // exceção não tratada -> 500 ProblemDetails (e log Error)
+        // Exceção não tratada -> 500 ProblemDetails (e log Error). Erro de binding
+        // (BadHttpRequestException: "?pagina=abc", corpo ausente) é erro de quem chamou:
+        // 400. Em Production o ASP.NET já responde 400; em Development ele lança a
+        // exceção e, sem o seletor, o teste local mostrava 500 onde o cluster dá 400.
+        app.UseExceptionHandler(new ExceptionHandlerOptions
+        {
+            StatusCodeSelector = ex => ex is BadHttpRequestException erro
+                ? erro.StatusCode
+                : StatusCodes.Status500InternalServerError,
+        });
         app.UseStatusCodePages();      // 401/403/404 sem corpo -> ProblemDetails
 
         // Front (build do Vite copiado para wwwroot pelo Dockerfile) — anônimo
