@@ -12,6 +12,8 @@
         <div>
           <h1 class="gg-titulo">Peças</h1>
           <p class="gg-subtitulo">Estoque e em quais veículos cada peça serve</p>
+          <!-- bônus integração: situação dos outros módulos (GET api/integracao/modulos) -->
+          <p id="modulos" class="gg-texto-suave modulos" hidden></p>
         </div>
         <span class="gg-espaco"></span>
         <button id="nova" class="gg-btn gg-btn-primario" hidden>Nova peça</button>
@@ -63,6 +65,8 @@
             <small></small>
           </div>
           <div id="compativeis" class="gg-largo"></div>
+          <!-- bônus integração: serviços do módulo Serviços (GET api/integracao/servicos) -->
+          <div id="servicos-relacionados" class="gg-largo"></div>
           <div id="erro-form" class="gg-largo"></div>
           <div class="gg-acoes">
             <button type="button" id="cancelar" class="gg-btn gg-btn-secundario">Cancelar</button>

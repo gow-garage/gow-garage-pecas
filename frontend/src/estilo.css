@@ -44,3 +44,8 @@ td.acoes {
 .paginacao {
   margin-top: 16px;
 }
+
+/* bônus integração: linha "Outros módulos" abaixo do título */
+.modulos {
+  margin-top: 6px;
+}
