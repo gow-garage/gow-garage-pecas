@@ -50,13 +50,32 @@ public static class PecasEndpoints
     {
         var pecas = app.MapGroup("/api/pecas").WithTags("Peças");
 
+        // Filtros numéricos chegam como TEXTO: quem chama costuma mandar "veiculoId=" vazio
+        // (é assim que a URL aparece no contrato). Com int? direto o ASP.NET recusa o vazio
+        // com 400, e Orçamentos mostraria "Peças fora do ar". Vazio = sem filtro; lixo = 400.
         // estoqueBaixo=true (extra, usado pela tela): combina com os outros filtros
-        pecas.MapGet("", (NpgsqlDataSource db, string? busca, string? categoria, int? veiculoId,
-                bool estoqueBaixo = false, int pagina = 1, int tamanho = 20) =>
-            Listar(db, busca, categoria, veiculoId, estoqueBaixo, pagina, tamanho));
+        pecas.MapGet("", async (NpgsqlDataSource db, string? busca, string? categoria, string? veiculoId,
+            string? estoqueBaixo, string? pagina, string? tamanho) =>
+        {
+            var erros = new Dictionary<string, string[]>();
+            var veiculo = Ler<int>(veiculoId, nameof(veiculoId), erros);
+            var baixo = Ler<bool>(estoqueBaixo, nameof(estoqueBaixo), erros);
+            var pag = Ler<int>(pagina, nameof(pagina), erros);
+            var tam = Ler<int>(tamanho, nameof(tamanho), erros);
+            if (erros.Count > 0) return Results.ValidationProblem(erros, title: "Dados inválidos");
 
-        pecas.MapGet("/estoque-baixo", (NpgsqlDataSource db, int pagina = 1, int tamanho = 20) =>
-            Listar(db, null, null, null, soEstoqueBaixo: true, pagina, tamanho));
+            return await Listar(db, busca, categoria, veiculo, baixo ?? false, pag ?? 1, tam ?? 20);
+        });
+
+        pecas.MapGet("/estoque-baixo", async (NpgsqlDataSource db, string? pagina, string? tamanho) =>
+        {
+            var erros = new Dictionary<string, string[]>();
+            var pag = Ler<int>(pagina, nameof(pagina), erros);
+            var tam = Ler<int>(tamanho, nameof(tamanho), erros);
+            if (erros.Count > 0) return Results.ValidationProblem(erros, title: "Dados inválidos");
+
+            return await Listar(db, null, null, null, soEstoqueBaixo: true, pag ?? 1, tam ?? 20);
+        });
 
         pecas.MapGet("/categorias", async (NpgsqlDataSource db) =>
         {
@@ -218,6 +237,16 @@ public static class PecasEndpoints
         r.PrecoCusto ?? 0, r.PrecoVenda, r.Quantidade ?? 0, r.EstoqueMinimo ?? 0);
 
     private static string? Limpar(string? texto) => string.IsNullOrWhiteSpace(texto) ? null : texto.Trim();
+
+    // Parâmetro de query opcional: vazio/ausente -> null; inválido -> registra o erro (400).
+    private static T? Ler<T>(string? texto, string campo, Dictionary<string, string[]> erros)
+        where T : struct, IParsable<T>
+    {
+        if (string.IsNullOrWhiteSpace(texto)) return null;
+        if (T.TryParse(texto.Trim(), null, out var valor)) return valor;
+        erros[campo] = [typeof(T) == typeof(bool) ? "deve ser true ou false" : "deve ser um número inteiro"];
+        return null;
+    }
 
     private static IResult CodigoDuplicado(string? codigo) =>
         Results.Problem(title: "Código já cadastrado",

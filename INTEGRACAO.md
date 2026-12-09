@@ -49,11 +49,12 @@ aviso e **nunca lança exceção** — devolve `Resposta<T>(Ok, Dados, Status, A
 
 ```csharp
 public record PecaResumo(int Id, string Codigo, string Nome, decimal PrecoVenda, int Quantidade);
-public record Pagina<T>(List<T> Itens, int Pagina, int Tamanho, int Total);
+// O tipo NÃO pode se chamar "Pagina": teria uma propriedade com o próprio nome (CS0542).
+public record ListaPaginada<T>(List<T> Itens, int Pagina, int Tamanho, int Total);
 
 app.MapGet("/api/orcamentos/buscar-peca", async (string busca, OutrosModulos outros) =>
 {
-    var r = await outros.GetAsync<Pagina<PecaResumo>>("pecas", $"api/pecas?busca={Uri.EscapeDataString(busca)}");
+    var r = await outros.GetAsync<ListaPaginada<PecaResumo>>("pecas", $"api/pecas?busca={Uri.EscapeDataString(busca)}");
     return r.Ok
         ? Results.Ok(new { itens = r.Dados!.Itens, aviso = (string?)null })
         : Results.Ok(new { itens = Array.Empty<PecaResumo>(), aviso = "Peças fora do ar — digite o item." });

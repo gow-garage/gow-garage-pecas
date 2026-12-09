@@ -68,7 +68,7 @@ Senhas: com a organização (papel ou mensagem direta).
 | Item | Valor |
 |---|---|
 | Namespace | `pecas` (criado pela plataforma) |
-| Service | nome **`api`**, porta **80** → `targetPort` **8080** |
+| Service | nome **`gow-garage-pecas-api`**, porta **80** → `targetPort` **8080** (o Ingress e os outros módulos usam esse nome) |
 | Labels dos pods | `app.kubernetes.io/name: api` e `app.kubernetes.io/part-of: gow-garage` |
 | Porta do container | **8080**, nomeada **`http`** (o Prometheus coleta por ela) |
 | Imagem no Deployment | `image: app` (o kustomize troca pela do GHCR) |
@@ -134,7 +134,7 @@ Dockerfile                UMA imagem: front + API, porta 8080, não-root
 | Argo CD *OutOfSync*/*Degraded* | clicar no recurso com problema → **Events** / **Logs** |
 | `ImagePullBackOff` | pacote do GHCR privado ou tag errada ([DEPLOY.md](DEPLOY.md#erros-comuns)) |
 | `CrashLoopBackOff` | logs do pod no Argo CD — quase sempre env faltando (`plataforma` ou `gow-garage-pecas-db-app`) |
-| 404 em `/pecas/` | Service não se chama `api`, porta errada ou pods sem a label `app.kubernetes.io/name: api` |
+| 404 em `/pecas/` | Service não se chama `gow-garage-pecas-api`, porta errada ou pods sem a label `app.kubernetes.io/name: api` |
 | 401 na API | sem login/token vencido — entre de novo pelo portal |
 | 503 | pods não estão *Ready*: veja a readinessProbe e o `/healthz` |
 | Nada disso | `exemplos/` é o gabarito; chamem a organização 🙋 |
