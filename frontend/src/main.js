@@ -48,7 +48,11 @@ async function atualizarContagemBaixo() {
 }
 
 // ---------------------------------------------------------------- lista
+// Filtros trocados rápido disparam várias consultas: só a última pode desenhar a lista
+let ultimaConsulta = 0
+
 async function carregarLista() {
+  const minha = ++ultimaConsulta
   const q = new URLSearchParams({ pagina: estado.pagina, tamanho: TAMANHO })
   if ($('veiculo').value) q.set('veiculoId', $('veiculo').value)
   if ($('busca').value.trim()) q.set('busca', $('busca').value.trim())
@@ -57,6 +61,7 @@ async function carregarLista() {
 
   try {
     const r = await api(`api/pecas?${q}`)
+    if (minha !== ultimaConsulta) return // chegou depois de uma consulta mais nova
     pecasDaPagina = r.itens
     estado.total = r.total
     desenharLista()

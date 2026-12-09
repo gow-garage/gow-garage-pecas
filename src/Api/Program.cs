@@ -11,7 +11,7 @@
 using Api.Exemplo;
 using Api.Integracao;
 using Api.Pecas;
-
+using Api.Plataforma;   // AddPlataformaGowGarage / UsePlataformaGowGarage — não remover
 
 var builder = WebApplication.CreateBuilder(args);
 builder.AddPlataformaGowGarage();
