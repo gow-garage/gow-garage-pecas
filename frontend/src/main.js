@@ -143,6 +143,7 @@ async function abrirEditor(id) {
   form.reset()
   editandoId = id
   $('compativeis').innerHTML = ''
+  $('servicos-relacionados').innerHTML = ''
   $('editor-titulo').textContent = id ? 'Editar peça' : 'Nova peça'
   form.querySelectorAll('input').forEach((i) => (i.disabled = !podeGravar))
   $('salvar').hidden = !podeGravar
@@ -160,8 +161,56 @@ async function abrirEditor(id) {
       <p class="gg-texto-suave">${p.veiculos.length
         ? p.veiculos.map((v) => esc(`${v.marca} ${v.modelo} (${v.anoInicio ?? '?'}–${v.anoFim ?? 'atual'})`)).join(' · ')
         : 'nenhum veículo cadastrado'}</p>`
+    carregarServicosRelacionados(p) // sem await: a tela não espera o outro módulo
   } catch (erro) {
     $('erro-form').innerHTML = alerta('erro', textoErro(erro))
+  }
+}
+
+// ---------------------------------------------------------------- integração (INTEGRACAO.md)
+// Serviços de mão de obra que usam a peça, vindos do módulo Serviços. A API do Peças
+// sempre responde 200: se o Serviços estiver fora, vem "aviso" e a tela segue normal.
+async function carregarServicosRelacionados(peca) {
+  const el = $('servicos-relacionados')
+  el.innerHTML = `<span class="gg-rotulo">Serviços relacionados</span><p class="gg-carregando">buscando no módulo Serviços...</p>`
+
+  // categoria primeiro ("Freios" acha "Troca de pastilhas de freio"); se não achar nada,
+  // a 1ª palavra do nome ("Filtros" não casa, mas "Filtro" acha "Troca de óleo e filtro")
+  const termos = [peca.categoria, peca.nome?.split(/\s+/)[0]].filter(Boolean)
+  let r = { itens: [], aviso: null }
+  try {
+    for (const termo of termos) {
+      r = await api(`api/integracao/servicos?busca=${encodeURIComponent(termo)}`)
+      if (r.aviso || r.itens.length) break
+    }
+  } catch (erro) {
+    r = { itens: [], aviso: textoErro(erro) }
+  }
+  if (editandoId !== peca.id) return // trocou de peça ou fechou o editor no meio
+
+  const corpo = r.aviso
+    ? `<div class="gg-alerta">${esc(r.aviso)}</div>` // a API já manda "Serviços indisponível — ..."
+    : r.itens.length
+      ? `<p class="gg-texto-suave">${r.itens
+          .slice(0, 5)
+          .map((s) => `${esc(s.nome)} · ${dinheiro.format(s.valor)}${s.tempoEstimadoMin ? ` · ~${s.tempoEstimadoMin} min` : ''}`)
+          .join('<br>')}</p>`
+      : `<p class="gg-texto-suave">nenhum serviço encontrado</p>`
+  el.innerHTML = `<span class="gg-rotulo">Serviços relacionados</span>${corpo}`
+}
+
+// Situação dos outros módulos (healthz de cada um, em paralelo, no backend)
+async function carregarModulos() {
+  try {
+    const modulos = await api('api/integracao/modulos')
+    $('modulos').innerHTML =
+      'Outros módulos: ' +
+      modulos
+        .map((m) => `<span class="gg-badge ${m.ok ? 'gg-badge-ok' : 'gg-badge-erro'}" title="${esc(m.aviso ?? 'no ar')}">${esc(m.modulo)}</span>`)
+        .join(' ')
+    $('modulos').hidden = false
+  } catch {
+    $('modulos').hidden = true // nunca quebra a tela
   }
 }
 
@@ -241,3 +290,4 @@ try {
 }
 carregarLista()
 atualizarContagemBaixo().catch(() => {})
+carregarModulos()
